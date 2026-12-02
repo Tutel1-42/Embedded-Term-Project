@@ -3,6 +3,8 @@
 ESP32-S3 เป็น "สะพาน" ระหว่างบอร์ด STM32 (P1) กับ Firebase (P3/P4) และตามมติ **D1** ใน
 [`docs/integration-decisions.md`](../docs/integration-decisions.md) ยังเป็น **ตัวตัดสินสถานะไฟ LED จากแนวโน้ม 7 วัน** ด้วย
 
+> 📖 อยากเข้าใจลึกว่าแต่ละส่วนทำงานอย่างไรและทำไมออกแบบแบบนี้ อ่าน **[LEARN.md](LEARN.md)**
+
 ```mermaid
 flowchart LR
     STM["STM32 (P1)"] -- "UART 115200\nT31H65S48L0E\\n" --> ESP
