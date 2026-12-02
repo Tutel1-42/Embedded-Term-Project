@@ -8,14 +8,14 @@
 
 ## A. Critical: could cost us the demo or the grade
 
-### A1. Real trend data needs 7 days of continuous running 🔴
+### A1. Real trend data needs 7 days of continuous running 🟢
 **Problem:** The 7-day rules (heat-stress hours, drying rate) only mean something after about a week of logs. The README doesn't say when the hardware must be running.
 **Proposal:** The integration day is **at least 7–10 days before the demo date**. After that, the device runs without stopping (USB power + hotspot).
 **Owner:** P3 (schedule), all.
 - [ ] Confirm the demo date with the TA
 - [ ] Set the integration deadline = demo date − 10 days
 
-### A2. No demo plan for the 4-minute presentation 🔴
+### A2. No demo plan for the 4-minute presentation 🟡
 **Problem:** The 7-day trend states can't be triggered live in 4 minutes.
 **Proposal:** Write a demo script:
 - Warm the DHT11 (breath or hand) → 🟡 yellow
@@ -31,7 +31,7 @@
 **Proposal:** Use a **phone hotspot** for development and the demo. Test it early.
 **Owner:** P2.
 
-### A4. Repository must be accessible from the Internet 🔴
+### A4. Repository must be accessible from the Internet 🟢
 **Problem:** The PDF says the repo "must be accessible from the Internet," and we also have to submit a source-code archive. The README only says "manage the Git repository."
 **Proposal:** Use a public GitHub repo (or private with the TA added) and the folders `/stm32`, `/esp32`, `/web`, `/analyzer`, `/docs`.
 **Owner:** P3.
@@ -47,11 +47,11 @@
 
 | ID | Item | §6.1 says | §8 says | Proposal | Status |
 |---|---|---|---|---|---|
-| B1 | UART line ending | `\r\n` | `\n` | Send `\n`; parser ignores `\r` | 🔴 |
-| B2 | Baud rate | — | "115200 (or 9600)" | **115200** only | 🔴 |
-| B3 | History log interval | "every 15–60 min" | P2: "hourly" | **Hourly** (1 log = 1 heat-stress hour) | 🔴 |
-| B4 | Blue status pins | `(0,0,1)` or `(0,1,1)` | — | Pick one | 🔴 |
-| B5 | Red status | "Red / Blinking Red" | — | Decide whether it blinks | 🔴 |
+| B1 | UART line ending | `\r\n` | `\n` | Send `\n`; parser ignores `\r` | 🟢 |
+| B2 | Baud rate | — | "115200 (or 9600)" | **115200** only | 🟢 |
+| B3 | History log interval | "every 15–60 min" | P2: "hourly" | **Hourly** (1 log = 1 heat-stress hour) | 🟢 |
+| B4 | Blue status pins | `(0,0,1)` or `(0,1,1)` | — | Pick one | 🟢 |
+| B5 | Red status | "Red / Blinking Red" | — | Decide whether it blinks | 🟢 |
 
 ---
 

@@ -34,7 +34,7 @@ When several rules are true at once, use this priority:
 | `current_status.led_status`, `recommend_water`, `recommend_shade` | ESP32 (P2), after the D1 analysis |
 | `weekly_summary.heat_stress_hours_7d`, `soil_drying_rate_per_day` | ESP32 (P2) |
 | `history_logs/*` (hourly) + deletion of entries older than 7 days | ESP32 (P2) |
-| Thai `action_message` text, min/max/avg | **Web (P4)**, derived from `led_status` and the logs using `plantAnalyzer.ts`. The ESP32 does not send Thai text. |
+| Thai `action_message` text, min/max/avg | **Web (P4)**, derived from `current_status.led_status` via `messageFor()` (so the banner always matches the physical LED even inside a hysteresis band) and the logs using `plantAnalyzer.ts`. The ESP32 does not send Thai text. |
 
 ## D4. Time and filtering
 - Every `timestamp` / `updated_at` is a **UNIX timestamp in seconds**. JavaScript code must multiply by 1000 before using `Date`.
@@ -50,5 +50,9 @@ When several rules are true at once, use this priority:
 | TEMP_HOT | > 34 °C, or > 32 °C with RH < 40 % |
 | TEMP_WARM_RANGE | 32–34 °C and `heat_stress_hours_7d` > 12 |
 | HEAT_STRESS_TEMP | > 33 °C |
+| HYSTERESIS_EXIT_TEMP | < 32 °C (stay shading while ≥ 32 °C; exits at ≤ 31 °C on DHT11) |
+| HYSTERESIS_SOIL_WATER_EXIT | ≥ 38 % (stay watering while < 38 % if previously WATER/CRITICAL) |
+| HYSTERESIS_SOIL_FAST_DRY_EXIT | ≥ 45 % (stay watering while fast-drying and < 45 % if previously WATER/CRITICAL) |
+| HYSTERESIS_SOIL_OVERWATERED_EXIT | ≤ 77 % (stay overwatered while > 77 % and streak ≥ 48 h if previously OVERWATERED) |
 
 If a threshold changes, update this table first. Then update `plantAnalyzer.ts` and the ESP32 code together.
