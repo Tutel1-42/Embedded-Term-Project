@@ -94,21 +94,41 @@ Result analyzePlant(const Current& current, const std::vector<HistoryLog>& histo
   const double rate7d = r.soil_drying_rate_per_day;
   const double rateRecent = r.recent_drying_rate_per_day;
 
+  const bool fastDrying = rate7d > 0 && rateRecent > FAST_DRY_FACTOR * rate7d;
+  // Hysteresis: what was the LED last time? (NO_PREV_LED matches none of these)
+  const bool wasWater = prevLed == WATER || prevLed == CRITICAL;
+  const bool wasShade = prevLed == SHADE || prevLed == CRITICAL;
+  const bool wasOverwatered = prevLed == OVERWATERED;
+
   // --- Watering ---
   bool needWater = false;
   if (soil < SOIL_DRY) {
     needWater = true;
     addReason(r.reasons, "soil %.1f%% < %.0f%%", soil, SOIL_DRY);
-  } else if (soil <= SOIL_FAST_DRY_MAX && rate7d > 0 && rateRecent > FAST_DRY_FACTOR * rate7d) {
+  } else if (soil <= SOIL_FAST_DRY_MAX && fastDrying) {
     needWater = true;
     addReason(r.reasons, "fast drying: %.1f%%/day vs 7-day %.1f%%/day at soil %.1f%%",
               rateRecent, rate7d, soil);
+  } else if (wasWater && soil < HYSTERESIS_SOIL_WATER_EXIT) {
+    needWater = true;
+    addReason(r.reasons, "hysteresis: soil %.1f%% still < %.0f%%", soil, HYSTERESIS_SOIL_WATER_EXIT);
+  } else if (wasWater && fastDrying && soil < HYSTERESIS_SOIL_FAST_DRY_EXIT) {
+    needWater = true;
+    addReason(r.reasons, "hysteresis: fast drying, soil %.1f%% still < %.0f%%", soil,
+              HYSTERESIS_SOIL_FAST_DRY_EXIT);
   }
 
   // --- Overwatered ---
-  const bool overwatered = soil > SOIL_OVERWATERED && r.overwatered_streak_hours >= OVERWATERED_HOURS;
-  if (overwatered)
+  bool overwatered = false;
+  if (soil > SOIL_OVERWATERED && r.overwatered_streak_hours >= OVERWATERED_HOURS) {
+    overwatered = true;
     addReason(r.reasons, "soil > %.0f%% for %.0f h", SOIL_OVERWATERED, r.overwatered_streak_hours);
+  } else if (wasOverwatered && soil > HYSTERESIS_SOIL_OVERWATERED_EXIT &&
+             r.overwatered_streak_hours >= OVERWATERED_HOURS) {
+    overwatered = true;
+    addReason(r.reasons, "hysteresis: soil %.1f%% still > %.0f%% (%.0f h streak)", soil,
+              HYSTERESIS_SOIL_OVERWATERED_EXIT, r.overwatered_streak_hours);
+  }
 
   // --- Shade / heat ---
   bool needShade = false;
@@ -121,8 +141,7 @@ Result analyzePlant(const Current& current, const std::vector<HistoryLog>& histo
   } else if (temp > TEMP_WARM_MIN && r.heat_stress_hours_7d > HEAT_STRESS_LIMIT_HOURS) {
     needShade = true;
     addReason(r.reasons, "warm %.1fC and %.0f h heat stress in 7 days", temp, r.heat_stress_hours_7d);
-  } else if (prevLed != NO_PREV_LED && (prevLed == SHADE || prevLed == CRITICAL) &&
-             temp >= HYSTERESIS_EXIT_TEMP) {
+  } else if (wasShade && temp >= HYSTERESIS_EXIT_TEMP) {
     needShade = true;
     addReason(r.reasons, "hysteresis: still %.1fC (exit below %.0fC)", temp, HYSTERESIS_EXIT_TEMP);
   }

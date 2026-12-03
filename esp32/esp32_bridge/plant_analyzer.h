@@ -34,7 +34,10 @@ constexpr double HUM_DRY_AIR = 40;
 constexpr double TEMP_WARM_MIN = 32;
 constexpr double HEAT_STRESS_TEMP = 33;
 constexpr int HEAT_STRESS_LIMIT_HOURS = 12;
-constexpr double HYSTERESIS_EXIT_TEMP = 33;
+constexpr double HYSTERESIS_EXIT_TEMP = 32;              // stay shading until temp < 32 C
+constexpr double HYSTERESIS_SOIL_WATER_EXIT = 38;        // stay watering (dry) until soil >= 38 %
+constexpr double HYSTERESIS_SOIL_FAST_DRY_EXIT = 45;     // stay watering (fast drying) until soil >= 45 %
+constexpr double HYSTERESIS_SOIL_OVERWATERED_EXIT = 77;  // stay overwatered until soil <= 77 %
 constexpr int LOG_INTERVAL_HOURS = 1;
 constexpr int64_t WINDOW_SECONDS = 7LL * 24 * 3600;
 
@@ -80,7 +83,7 @@ int overwateredStreakHours(const std::vector<HistoryLog>& logs);
 int pickLed(bool needWater, bool needShade, bool overwatered);
 
 // Main entry point. `logs` may be unsorted and may contain old entries.
-// prevLed: last LED code, or NO_PREV_LED. Enables heat hysteresis.
+// prevLed: last LED code, or NO_PREV_LED. Enables heat and soil hysteresis.
 Result analyzePlant(const Current& current, const std::vector<HistoryLog>& logs,
                     int64_t nowSec, int prevLed = NO_PREV_LED);
 

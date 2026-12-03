@@ -108,7 +108,9 @@ Invoke-RestMethod -Method Patch -Uri "$db/dev_p2/current_status.json?auth=$($log
    | `hello` | `? unknown or invalid` (ต้องไม่ crash) |
 4. เปิด Firebase console แล้วดูว่า `current_status` เปลี่ยนตาม
 5. คำสั่งอื่นใน Serial Monitor: `sim on` (สร้างค่าสุ่มทุก 5 วิ), `status`, `log` (เขียน history ทันที), `refresh`, `help`
-6. ทดสอบ hysteresis: ส่ง `T35H50S60L0E` (เหลือง) ตามด้วย `T33H50S60L0E` ควรยัง**เหลือง** และ `T32H50S60L0E` จึงกลับเป็นเขียว
+6. ทดสอบ hysteresis (กันไฟกระพริบ):
+   - ความร้อน: `T35H50S60L0E` (เหลือง) → `T33H50S60L0E` และ `T32H50S60L0E` ควรยัง**เหลือง** → `T31H50S60L0E` จึงกลับเป็นเขียว
+   - ดินแห้ง: `T30H60S30L0E` (น้ำเงิน) → `T30H60S36L0E` ควรยัง**น้ำเงิน** → `T30H60S38L0E` จึงกลับเป็นเขียว
 
 ### Unit test บนคอม (ไม่ต้องมีบอร์ด)
 ต้องมี Node 22+ และ g++ (รันจาก root ของ repo):
@@ -121,7 +123,7 @@ g++ -std=c++17 -Wall -Iesp32/esp32_bridge esp32/test/host_tests.cpp esp32/esp32_
 ```powershell
 ./esp32/test/host_tests.exe
 ```
-ผลที่ควรได้: `parity: 464 cases, 0 mismatched` และ `PASSED`
+ผลที่ควรได้: `parity: 483 cases, 0 mismatched` และ `PASSED`
 **Parity test** คือการพิสูจน์ว่า C++ ให้คำตอบ**เหมือน** `plantAnalyzer.ts` ของ P3 ทุกค่า ตามที่ D1 กำหนด ถ้า P3 แก้ threshold ให้แก้ `plant_analyzer.h` ตาม แล้วรันทั้ง 3 คำสั่งนี้ใหม่
 
 ---
@@ -151,4 +153,4 @@ g++ -std=c++17 -Wall -Iesp32/esp32_bridge esp32/test/host_tests.cpp esp32/esp32_
 - **UART protocol:** รูปแบบ packet, การตรวจความถูกต้อง (ลำดับ field, ช่วงค่า, ความยาว), การทิ้งบรรทัดที่เสีย
 - **Firebase REST + Auth:** idToken, PATCH เทียบกับ PUT, ส่ง current ทุก 10 วิเพื่อประหยัด quota, เก็บ log เป็นค่าเฉลี่ยรายชั่วโมงเพื่อลด noise ของ DHT11
 - **ความทนทาน:** WiFi หลุดแล้ว reconnect เอง, ตอนยังไม่มีเวลา NTP จะวิเคราะห์จากค่าปัจจุบันอย่างเดียว, ส่ง `C` ซ้ำทุก 5 นาที, hysteresis กันไฟกระพริบเปลี่ยนสี
-- **การทดสอบ:** parity test 464 กรณีเทียบกับ reference ของ P3 และ unit test ของ parser
+- **การทดสอบ:** parity test 483 กรณี (รวม test vectors ของ P3 ใน `docs/p2-test-vectors.md`) เทียบกับ reference ของ P3 และ unit test ของ parser
