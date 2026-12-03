@@ -30,7 +30,10 @@ export const THRESHOLDS = {
   TEMP_WARM_MIN: 32,            // 32 < temp <= 34 and ...
   HEAT_STRESS_TEMP: 33,         // hours with temp > 33 C counted as heat stress
   HEAT_STRESS_LIMIT_HOURS: 12,  // ... more than 12 h in 7 days -> move to shade
-  HYSTERESIS_EXIT_TEMP: 33,     // optional: once shading, stay until temp < 33 C (D-4)
+  HYSTERESIS_EXIT_TEMP: 32,     // once shading, stay until temp < 32 C (<= 31 C on DHT11)
+  HYSTERESIS_SOIL_WATER_EXIT: 38,        // once watering (dry soil), stay until soil >= 38 %
+  HYSTERESIS_SOIL_FAST_DRY_EXIT: 45,     // once watering (fast drying), stay until soil >= 45 %
+  HYSTERESIS_SOIL_OVERWATERED_EXIT: 77,  // once overwatered, stay until soil <= 77 %
   LOG_INTERVAL_HOURS: 1,        // one history log per hour (B3)
   WINDOW_SECONDS: 7 * 24 * 3600,
 };
@@ -216,23 +219,36 @@ export function analyzePlant(
   const hum = current.humidity;
   const soil = current.soil_moisture;
 
+  const fastDrying = rate7d > 0 && rateRecent > T.FAST_DRY_FACTOR * rate7d;
+  const wasWater = prevLed === LED.WATER || prevLed === LED.CRITICAL;
+  const wasShade = prevLed === LED.SHADE || prevLed === LED.CRITICAL;
+  const wasOverwatered = prevLed === LED.OVERWATERED;
+
   // --- Watering ---
   let needWater = false;
   if (soil < T.SOIL_DRY) {
     needWater = true;
     reasons.push(`soil ${soil}% < ${T.SOIL_DRY}%`);
-  } else if (
-    soil <= T.SOIL_FAST_DRY_MAX &&
-    rate7d > 0 &&
-    rateRecent > T.FAST_DRY_FACTOR * rate7d
-  ) {
+  } else if (soil <= T.SOIL_FAST_DRY_MAX && fastDrying) {
     needWater = true;
     reasons.push(`fast drying: ${rateRecent}%/day vs 7-day ${rate7d}%/day at soil ${soil}%`);
+  } else if (wasWater && soil < T.HYSTERESIS_SOIL_WATER_EXIT) {
+    needWater = true;
+    reasons.push(`hysteresis: soil ${soil}% still < ${T.HYSTERESIS_SOIL_WATER_EXIT}%`);
+  } else if (wasWater && fastDrying && soil < T.HYSTERESIS_SOIL_FAST_DRY_EXIT) {
+    needWater = true;
+    reasons.push(`hysteresis: fast drying, soil ${soil}% still < ${T.HYSTERESIS_SOIL_FAST_DRY_EXIT}%`);
   }
 
   // --- Overwatered ---
-  const overwatered = soil > T.SOIL_OVERWATERED && wetStreak >= T.OVERWATERED_HOURS;
-  if (overwatered) reasons.push(`soil > ${T.SOIL_OVERWATERED}% for ${wetStreak} h`);
+  let overwatered = false;
+  if (soil > T.SOIL_OVERWATERED && wetStreak >= T.OVERWATERED_HOURS) {
+    overwatered = true;
+    reasons.push(`soil > ${T.SOIL_OVERWATERED}% for ${wetStreak} h`);
+  } else if (wasOverwatered && soil > T.HYSTERESIS_SOIL_OVERWATERED_EXIT && wetStreak >= T.OVERWATERED_HOURS) {
+    overwatered = true;
+    reasons.push(`hysteresis: soil ${soil}% still > ${T.HYSTERESIS_SOIL_OVERWATERED_EXIT}% (${wetStreak} h streak)`);
+  }
 
   // --- Shade / heat ---
   let needShade = false;
@@ -245,11 +261,7 @@ export function analyzePlant(
   } else if (temp > T.TEMP_WARM_MIN && heatHours > T.HEAT_STRESS_LIMIT_HOURS) {
     needShade = true;
     reasons.push(`warm ${temp}C and ${heatHours} h heat stress in 7 days`);
-  } else if (
-    prevLed !== undefined &&
-    (prevLed === LED.SHADE || prevLed === LED.CRITICAL) &&
-    temp >= T.HYSTERESIS_EXIT_TEMP
-  ) {
+  } else if (wasShade && temp >= T.HYSTERESIS_EXIT_TEMP) {
     needShade = true;
     reasons.push(`hysteresis: still ${temp}C (exit below ${T.HYSTERESIS_EXIT_TEMP}C)`);
   }

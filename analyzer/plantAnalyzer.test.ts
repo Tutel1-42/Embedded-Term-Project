@@ -94,9 +94,33 @@ test("soil > 80 % for only 20 h -> green (0)", () => {
   assert.equal(r.led_status, LED.NORMAL);
 });
 
-test("hysteresis keeps yellow at 33.5 C if it was yellow before", () => {
-  assert.equal(analyzePlant(cur(33.5, 60, 55), normalWeek, NOW, LED.SHADE).led_status, LED.SHADE);
-  assert.equal(analyzePlant(cur(32.5, 60, 55), normalWeek, NOW, LED.SHADE).led_status, LED.NORMAL);
+test("hysteresis keeps yellow at 32 C and exits at 31 C", () => {
+  assert.equal(analyzePlant(cur(32, 60, 55), normalWeek, NOW, LED.SHADE).led_status, LED.SHADE);
+  assert.equal(analyzePlant(cur(31, 60, 55), normalWeek, NOW, LED.SHADE).led_status, LED.NORMAL);
+});
+
+test("hysteresis from critical keeps shade at 32 C and exits at 31 C", () => {
+  assert.equal(analyzePlant(cur(32, 60, 55), normalWeek, NOW, LED.CRITICAL).led_status, LED.SHADE);
+  assert.equal(analyzePlant(cur(31, 60, 55), normalWeek, NOW, LED.CRITICAL).led_status, LED.NORMAL);
+});
+
+test("soil dry hysteresis keeps blue at 36 % and exits at 38 %", () => {
+  assert.equal(analyzePlant(cur(28, 60, 36), normalWeek, NOW, LED.WATER).led_status, LED.WATER);
+  assert.equal(analyzePlant(cur(28, 60, 38), normalWeek, NOW, LED.WATER).led_status, LED.NORMAL);
+});
+
+test("fast-drying hysteresis keeps blue at 43 % and exits at 45 %", () => {
+  const logs = makeLogs(168, (h) => ({
+    temp: 29, hum: 60, soil: h >= 48 ? 40 + 48 * 0.6 + (h - 48) * 0.2 : 40 + h * 0.6,
+  }));
+  assert.equal(analyzePlant(cur(29, 60, 43), logs, NOW, LED.WATER).led_status, LED.WATER);
+  assert.equal(analyzePlant(cur(29, 60, 45), logs, NOW, LED.WATER).led_status, LED.NORMAL);
+});
+
+test("overwatered hysteresis keeps purple at 78 % and exits at 77 %", () => {
+  const logs = makeLogs(168, (h) => ({ temp: 27, hum: 70, soil: h < 60 ? 85 : 60 }));
+  assert.equal(analyzePlant(cur(27, 70, 78), logs, NOW, LED.OVERWATERED).led_status, LED.OVERWATERED);
+  assert.equal(analyzePlant(cur(27, 70, 77), logs, NOW, LED.OVERWATERED).led_status, LED.NORMAL);
 });
 
 test("logs older than 7 days and offline gaps are ignored", () => {

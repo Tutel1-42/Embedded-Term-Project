@@ -25,7 +25,7 @@ r.action_message;  // Thai text for the banner
 r.temp, r.soil;    // { min, max, avg } over the last 7 days
 ```
 - `nowSec`: current UNIX time in **seconds**. Pass it explicitly in tests.
-- `prevLed` (optional): the last LED code. Turns on heat hysteresis (stay yellow until < 33 °C). The ESP32 should pass it; the web doesn't need to.
+- `prevLed` (optional): the last LED code. Turns on heat & soil hysteresis (exit shade at `< 32 °C`, dry soil at `>= 38 %`, fast-drying at `>= 45 %`, overwatered at `<= 77 %`). The ESP32 should pass it; the web should read `current_status.led_status` from Firebase and pass it to `messageFor()` for the banner so it always matches the physical LED.
 
 ## Rules at a glance
 All numbers live in the `THRESHOLDS` object at the top of `plantAnalyzer.ts`,
