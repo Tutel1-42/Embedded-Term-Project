@@ -1,0 +1,29 @@
+!SESSION 2026-11-18 21:44:22.216 -----------------------------------------------
+eclipse.buildId=Version 2.2.0
+java.version=21.0.10
+java.vendor=Eclipse Adoptium
+BootLoader constants: OS=macosx, ARCH=aarch64, WS=cocoa, NL=en_GB
+Framework arguments:  -keyring /Users/thanakritlertsiriladda/.eclipse_keyring
+Command-line arguments:  -os macosx -ws cocoa -arch aarch64 -keyring /Users/thanakritlertsiriladda/.eclipse_keyring -data /Users/thanakritlertsiriladda/Desktop/CU-Y3/EmbedLab/Embedded-Term-Project
+
+!ENTRY com.st.stm32cube.ide.mcu.informationcenter 1 1 2026-11-18 21:44:25.155
+!MESSAGE Log4j2 initialized with config file /Users/thanakritlertsiriladda/Desktop/CU-Y3/EmbedLab/Embedded-Term-Project/.metadata/.log4j2.xml
+
+!ENTRY com.st.stm32cube.ide.mcu.ide 1 1 2026-11-18 21:44:26.860
+!MESSAGE Started RMI Server, listening on port 41338
+
+!ENTRY org.eclipse.cdt.core 1 0 2026-11-18 21:45:15.329
+!MESSAGE Indexed 'Goldilocks' (28 sources, 139 headers) in 30.1 sec: 14,370 declarations; 60,053 references; 2 unresolved inclusions; 123 syntax errors; 314 unresolved names (0.42%)
+!SESSION 2026-12-03 18:16:39.685 -----------------------------------------------
+eclipse.buildId=Version 2.2.0
+java.version=21.0.10
+java.vendor=Eclipse Adoptium
+BootLoader constants: OS=macosx, ARCH=aarch64, WS=cocoa, NL=en_GB
+Framework arguments:  -keyring /Users/thanakritlertsiriladda/.eclipse_keyring
+Command-line arguments:  -os macosx -ws cocoa -arch aarch64 -keyring /Users/thanakritlertsiriladda/.eclipse_keyring
+
+!ENTRY com.st.stm32cube.ide.mcu.informationcenter 1 1 2026-12-03 18:16:42.992
+!MESSAGE Log4j2 initialized with config file /Users/thanakritlertsiriladda/Desktop/CU-Y3/EmbedLab/Embedded-Term-Project/.metadata/.log4j2.xml
+
+!ENTRY com.st.stm32cube.ide.mcu.ide 1 1 2026-12-03 18:16:46.930
+!MESSAGE Started RMI Server, listening on port 41337

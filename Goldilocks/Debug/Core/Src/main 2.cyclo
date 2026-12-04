@@ -1,0 +1,14 @@
+../Core/Src/main.c:89:13:DWT_Delay_Init	2
+../Core/Src/main.c:98:13:delay_us	2
+../Core/Src/main.c:105:16:DHT11_WaitForLevel	3
+../Core/Src/main.c:119:16:DHT11_Read	9
+../Core/Src/main.c:184:17:Soil_ReadADC	3
+../Core/Src/main.c:197:13:RGB_Set	4
+../Core/Src/main.c:214:5:main	4
+../Core/Src/main.c:303:6:SystemClock_Config	3
+../Core/Src/main.c:350:13:MX_ADC1_Init	3
+../Core/Src/main.c:402:13:MX_USART1_UART_Init	2
+../Core/Src/main.c:435:13:MX_USART2_UART_Init	2
+../Core/Src/main.c:468:13:MX_GPIO_Init	1
+../Core/Src/main.c:527:6:HAL_GPIO_EXTI_Callback	3
+../Core/Src/main.c:545:6:Error_Handler	1
