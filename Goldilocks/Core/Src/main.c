@@ -22,7 +22,6 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdio.h>
-#include <string.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -33,14 +32,27 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define SOIL_ADC_TIMEOUT_MS       100U
-#define SENSOR_INTERVAL_MS        5000U
-#define BUTTON_DEBOUNCE_MS        200U
 #define DHT_DATA_PORT             GPIOB
 #define DHT_DATA_PIN              GPIO_PIN_0
 #define RGB_PORT                  GPIOC
 #define RGB_RED_PIN               GPIO_PIN_0
 #define RGB_GREEN_PIN             GPIO_PIN_1
 #define RGB_BLUE_PIN              GPIO_PIN_2
+
+/* Monitoring interval: edit these four values as required. */
+uint32_t HOUR = 0U;
+uint32_t MINUTE = 0U;
+uint32_t SECOND = 5U;
+uint32_t MILLISECOND = 0U;
+
+/* Calibrate these two ADC values using your own soil sensor. */
+#define SOIL_DRY_ADC              3000U  /* ADC reading in dry soil */
+#define SOIL_WET_ADC              1200U  /* ADC reading in wet soil */
+
+/* Local status thresholds (adjust for your plant). */
+#define SOIL_DRY_PERCENT          30U
+#define SOIL_OVERWATERED_PERCENT  85U
+#define TEMP_HOT_C                30U
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -51,34 +63,32 @@
 /* Private variables ---------------------------------------------------------*/
 ADC_HandleTypeDef hadc1;
 
+UART_HandleTypeDef huart1;
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
-typedef enum
-{
-  LED_OFF = 0,
-  LED_RED,
-  LED_GREEN,
-  LED_BLUE
-} RGB_State_t;
-
-volatile RGB_State_t rgb_state = LED_OFF;
-static uint32_t last_button_tick = 0;
 static uint32_t cycles_per_us = 84U;
+static uint8_t uart1_rx_byte;
+static volatile uint8_t received_status_code = 0U;
+static volatile uint8_t received_status_valid = 0U;
+static volatile uint8_t received_status_pending = 0U;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
-static void MX_USART2_UART_Init(void);
 static void MX_ADC1_Init(void);
+static void MX_USART1_UART_Init(void);
+static void MX_USART2_UART_Init(void);
 /* USER CODE BEGIN PFP */
 static void DWT_Delay_Init(void);
 static void delay_us(uint32_t us);
 static uint8_t DHT11_Read(uint8_t *humidity, uint8_t *temperature);
 static uint8_t DHT11_WaitForLevel(GPIO_PinState level, uint32_t timeout_us);
 static uint16_t Soil_ReadADC(void);
-static void RGB_Set(RGB_State_t state);
+static uint8_t Soil_ToPercent(uint16_t adc);
+static uint8_t DetermineLocalStatus(uint8_t temperature, uint8_t soil_percent);
+static void RGB_SetStatus(uint8_t status);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -191,17 +201,52 @@ static uint16_t Soil_ReadADC(void)
   return value;
 }
 
-/* Assumes a common-cathode RGB LED module (HIGH = colour ON). */
-static void RGB_Set(RGB_State_t state)
+/* Convert ADC to soil moisture percentage.
+   This assumes ADC is higher when dry and lower when wet. */
+static uint8_t Soil_ToPercent(uint16_t adc)
 {
-  HAL_GPIO_WritePin(RGB_PORT, RGB_RED_PIN | RGB_GREEN_PIN | RGB_BLUE_PIN,
-                    GPIO_PIN_RESET);
-  if (state == LED_RED)
-    HAL_GPIO_WritePin(RGB_PORT, RGB_RED_PIN, GPIO_PIN_SET);
-  else if (state == LED_GREEN)
-    HAL_GPIO_WritePin(RGB_PORT, RGB_GREEN_PIN, GPIO_PIN_SET);
-  else if (state == LED_BLUE)
-    HAL_GPIO_WritePin(RGB_PORT, RGB_BLUE_PIN, GPIO_PIN_SET);
+  int32_t percent;
+  if (SOIL_DRY_ADC == SOIL_WET_ADC) return 0U;
+  percent = ((int32_t)SOIL_DRY_ADC - (int32_t)adc) * 100L /
+            ((int32_t)SOIL_DRY_ADC - (int32_t)SOIL_WET_ADC);
+  if (percent < 0) percent = 0;
+  if (percent > 100) percent = 100;
+  return (uint8_t)percent;
+}
+
+/* Local recommendation code sent in the L field. */
+static uint8_t DetermineLocalStatus(uint8_t temperature, uint8_t soil_percent)
+{
+  if (soil_percent >= SOIL_OVERWATERED_PERCENT) return 4U;
+
+  uint8_t needs_water = (soil_percent <= SOIL_DRY_PERCENT);
+  uint8_t needs_shade = (temperature >= TEMP_HOT_C);
+
+  if (needs_water && needs_shade) return 3U;
+  if (needs_water) return 1U;
+  if (needs_shade) return 2U;
+  return 0U;
+}
+
+/* Incoming status code controls the RGB LED (common-cathode assumption).
+   0=green, 1=blue, 2=yellow, 3=red, 4=purple. */
+static void RGB_SetStatus(uint8_t status)
+{
+  uint8_t red = 0U, green = 0U, blue = 0U;
+
+  switch (status)
+  {
+    case 0U: green = 1U; break;
+    case 1U: blue = 1U; break;
+    case 2U: red = 1U; green = 1U; break;
+    case 3U: red = 1U; break;
+    case 4U: red = 1U; blue = 1U; break;
+    default: break;
+  }
+
+  HAL_GPIO_WritePin(RGB_PORT, RGB_RED_PIN, red ? GPIO_PIN_SET : GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(RGB_PORT, RGB_GREEN_PIN, green ? GPIO_PIN_SET : GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(RGB_PORT, RGB_BLUE_PIN, blue ? GPIO_PIN_SET : GPIO_PIN_RESET);
 }
 /* USER CODE END 0 */
 
@@ -211,86 +256,121 @@ static void RGB_Set(RGB_State_t state)
   */
 int main(void)
 {
-
-  /* USER CODE BEGIN 1 */
-
-  /* USER CODE END 1 */
-
-  /* MCU Configuration--------------------------------------------------------*/
-
-  /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
   HAL_Init();
-
-  /* USER CODE BEGIN Init */
-
-  /* USER CODE END Init */
-
-  /* Configure the system clock */
   SystemClock_Config();
 
-  /* USER CODE BEGIN SysInit */
-
-  /* USER CODE END SysInit */
-
-  /* Initialize all configured peripherals */
   MX_GPIO_Init();
-  MX_USART2_UART_Init();
   MX_ADC1_Init();
-  /* USER CODE BEGIN 2 */
-  DWT_Delay_Init();
-  RGB_Set(LED_OFF);
-  HAL_GPIO_WritePin(DHT_DATA_PORT, DHT_DATA_PIN, GPIO_PIN_SET);
-  /* USER CODE END 2 */
+  MX_USART1_UART_Init();
+  MX_USART2_UART_Init();
 
-  /* Infinite loop */
-  /* USER CODE BEGIN WHILE */
+  DWT_Delay_Init();
+  HAL_GPIO_WritePin(DHT_DATA_PORT, DHT_DATA_PIN, GPIO_PIN_SET);
+  /* Keep the RGB LED OFF at startup. It changes only after a valid
+     status code is received from USART1. */
+  RGB_SetStatus(0xFFU);
+
+  /* Receive one byte at a time; reception is re-armed in the callback. */
+  HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1U);
+
+  uint32_t last_sample_tick = HAL_GetTick();
+  char uart1_packet[48];
+  char uart2_log[128];
+
   while (1)
   {
-    /* USER CODE END WHILE */
-
-    /* USER CODE BEGIN 3 */
-    static uint32_t last_sample_tick = 0;
-    static char uart_message[160];
     uint32_t now = HAL_GetTick();
+    uint64_t interval_ms_64 = ((uint64_t)HOUR * 3600000ULL) +
+                              ((uint64_t)MINUTE * 60000ULL) +
+                              ((uint64_t)SECOND * 1000ULL) +
+                              (uint64_t)MILLISECOND;
+    uint32_t interval_ms;
 
-    /* Reflect the latest button-selected RGB colour. */
-    RGB_Set(rgb_state);
+    /* HAL_GetTick is 32-bit; cap very long intervals to its range. */
+    if (interval_ms_64 == 0ULL) interval_ms_64 = 1ULL;
+    if (interval_ms_64 > 0xFFFFFFFFULL) interval_ms_64 = 0xFFFFFFFFULL;
+    interval_ms = (uint32_t)interval_ms_64;
 
-    /* Read both sensors and transmit a line every 5 seconds. */
-    if ((now - last_sample_tick) >= SENSOR_INTERVAL_MS)
+    /* Log asynchronous status updates on the PC monitoring UART. */
+    if (received_status_pending)
     {
-      uint16_t soil_raw;
-      uint32_t soil_millivolts;
-      uint8_t humidity = 0;
-      uint8_t temperature = 0;
+      uint8_t status_snapshot = received_status_code;
+      received_status_pending = 0U;
+      int log_length = snprintf(uart2_log, sizeof(uart2_log),
+                                "[USART1 RX] Remote status=%u\r\n",
+                                status_snapshot);
+      if (log_length > 0 && (size_t)log_length < sizeof(uart2_log))
+      {
+        HAL_UART_Transmit(&huart2, (uint8_t *)uart2_log,
+                          (uint16_t)log_length, 100U);
+      }
+    }
+
+    if ((uint32_t)(now - last_sample_tick) >= interval_ms)
+    {
+      uint16_t soil_adc;
+      uint8_t soil_percent;
+      uint8_t humidity = 0U;
+      uint8_t temperature = 0U;
+      uint8_t local_status;
       uint8_t dht_ok;
-      int length;
+      int packet_length;
+      int log_length;
+      char remote_led_text[8];
 
       last_sample_tick = now;
-      soil_raw = Soil_ReadADC();
-      soil_millivolts = ((uint32_t)soil_raw * 3300U) / 4095U;
+      soil_adc = Soil_ReadADC();
+      soil_percent = Soil_ToPercent(soil_adc);
       dht_ok = DHT11_Read(&humidity, &temperature);
+
+      /* Packet format is always T%dH%dS%dL%dE\r\n.
+         If DHT11 fails, temperature/humidity are sent as zero. */
+      if (!dht_ok)
+      {
+        temperature = 0U;
+        humidity = 0U;
+      }
+
+      local_status = DetermineLocalStatus(temperature, soil_percent);
+      /* Machine-readable packet for the ESP32 over USART1. */
+      packet_length = snprintf(uart1_packet, sizeof(uart1_packet),
+                               "T%uH%uS%uL%uE\r\n",
+                               temperature, humidity, soil_percent, local_status);
+
+      if (packet_length > 0 && (size_t)packet_length < sizeof(uart1_packet))
+      {
+        HAL_UART_Transmit(&huart1, (uint8_t *)uart1_packet,
+                          (uint16_t)packet_length, 100U);
+      }
+
+      /* Human-readable monitoring output for the PC over USART2. */
+      if (received_status_valid)
+        snprintf(remote_led_text, sizeof(remote_led_text), "%u", received_status_code);
+      else
+        snprintf(remote_led_text, sizeof(remote_led_text), "WAIT");
 
       if (dht_ok)
       {
-        length = snprintf(uart_message, sizeof(uart_message),
-                          "Soil_ADC=%u, Soil_mV=%lu, Temperature=%u C, Humidity=%u %%\r\n",
-                          soil_raw, (unsigned long)soil_millivolts,
-                          temperature, humidity);
+        log_length = snprintf(uart2_log, sizeof(uart2_log),
+                              "[SENSORS] T=%u C, H=%u%%, Soil=%u%% (ADC=%u), LocalStatus=%u, RemoteLED=%s\r\n",
+                              temperature, humidity, soil_percent, soil_adc,
+                              local_status, remote_led_text);
       }
       else
       {
-        length = snprintf(uart_message, sizeof(uart_message),
-                          "Soil_ADC=%u, Soil_mV=%lu, DHT11=READ_ERROR\r\n",
-                          soil_raw, (unsigned long)soil_millivolts);
+        log_length = snprintf(uart2_log, sizeof(uart2_log),
+                              "[SENSORS] DHT11=READ_ERROR, Soil=%u%% (ADC=%u), LocalStatus=%u, RemoteLED=%s\r\n",
+                              soil_percent, soil_adc, local_status,
+                              remote_led_text);
       }
 
-      if (length > 0)
-        HAL_UART_Transmit(&huart2, (uint8_t *)uart_message,
-                          (uint16_t)length, HAL_MAX_DELAY);
+      if (log_length > 0 && (size_t)log_length < sizeof(uart2_log))
+      {
+        HAL_UART_Transmit(&huart2, (uint8_t *)uart2_log,
+                          (uint16_t)log_length, 100U);
+      }
     }
   }
-  /* USER CODE END 3 */
 }
 
 /**
@@ -380,7 +460,7 @@ static void MX_ADC1_Init(void)
   */
   sConfig.Channel = ADC_CHANNEL_0;
   sConfig.Rank = 1;
-  sConfig.SamplingTime = ADC_SAMPLETIME_3CYCLES;
+  sConfig.SamplingTime = ADC_SAMPLETIME_84CYCLES;
   if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
   {
     Error_Handler();
@@ -392,20 +472,45 @@ static void MX_ADC1_Init(void)
 }
 
 /**
+  * @brief USART1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_USART1_UART_Init(void)
+{
+
+  /* USER CODE BEGIN USART1_Init 0 */
+
+  /* USER CODE END USART1_Init 0 */
+
+  /* USER CODE BEGIN USART1_Init 1 */
+
+  /* USER CODE END USART1_Init 1 */
+  huart1.Instance = USART1;
+  huart1.Init.BaudRate = 115200;
+  huart1.Init.WordLength = UART_WORDLENGTH_8B;
+  huart1.Init.StopBits = UART_STOPBITS_1;
+  huart1.Init.Parity = UART_PARITY_NONE;
+  huart1.Init.Mode = UART_MODE_TX_RX;
+  huart1.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+  huart1.Init.OverSampling = UART_OVERSAMPLING_16;
+  if (HAL_UART_Init(&huart1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN USART1_Init 2 */
+
+  /* USER CODE END USART1_Init 2 */
+
+}
+
+/**
   * @brief USART2 Initialization Function
   * @param None
   * @retval None
   */
 static void MX_USART2_UART_Init(void)
 {
-
-  /* USER CODE BEGIN USART2_Init 0 */
-
-  /* USER CODE END USART2_Init 0 */
-
-  /* USER CODE BEGIN USART2_Init 1 */
-
-  /* USER CODE END USART2_Init 1 */
   huart2.Instance = USART2;
   huart2.Init.BaudRate = 115200;
   huart2.Init.WordLength = UART_WORDLENGTH_8B;
@@ -418,10 +523,6 @@ static void MX_USART2_UART_Init(void)
   {
     Error_Handler();
   }
-  /* USER CODE BEGIN USART2_Init 2 */
-
-  /* USER CODE END USART2_Init 2 */
-
 }
 
 /**
@@ -451,12 +552,6 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, GPIO_PIN_0, GPIO_PIN_RESET);
 
-  /*Configure GPIO pin : B1_Pin */
-  GPIO_InitStruct.Pin = B1_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(B1_GPIO_Port, &GPIO_InitStruct);
-
   /*Configure GPIO pins : PC0 PC1 PC2 */
   GPIO_InitStruct.Pin = GPIO_PIN_0|GPIO_PIN_1|GPIO_PIN_2;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
@@ -478,26 +573,37 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
-  /* EXTI interrupt init*/
-  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
-  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
-
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
   /* USER CODE END MX_GPIO_Init_2 */
 }
 
 /* USER CODE BEGIN 4 */
-void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+/* USART1 receives status updates asynchronously. The sender may transmit
+   at any time; only ASCII digits '0' through '4' are accepted. */
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
-  if (GPIO_Pin == B1_Pin)
+  if (huart->Instance == USART1)
   {
-    uint32_t tick = HAL_GetTick();
-    if ((tick - last_button_tick) >= BUTTON_DEBOUNCE_MS)
+    if (uart1_rx_byte >= (uint8_t)'0' && uart1_rx_byte <= (uint8_t)'4')
     {
-      last_button_tick = tick;
-      rgb_state = (RGB_State_t)((rgb_state + 1U) % 4U);
+      received_status_code = (uint8_t)(uart1_rx_byte - (uint8_t)'0');
+      /* Update the RGB LED only when USART1 delivers a valid status. */
+      RGB_SetStatus(received_status_code);
+      received_status_valid = 1U;
+      received_status_pending = 1U;
     }
+
+    HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1U);
+  }
+}
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+  if (huart->Instance == USART1)
+  {
+    __HAL_UART_CLEAR_OREFLAG(&huart1);
+    HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1U);
   }
 }
 /* USER CODE END 4 */
