@@ -43,7 +43,7 @@ These match `analyzer/plantAnalyzer.test.ts`.
 | 6 | Warm + dry air (`> 32 °C`, `< 40% RH`) | `33 °C`, `35 %`, `55 %` | Normal week | — | **`2` (Yellow)** | `false, true, false` |
 | 7 | Warm + 7d heat stress (`> 12 h`) | `33 °C`, `60 %`, `55 %` | Hot week (`21 h`) | — | **`2` (Yellow)** | `false, true, false` |
 | 8 | Dry + Hot (Critical) | `36 °C`, `50 %`, `25 %` | Normal week | — | **`3` (Red)** | `true, true, false` |
-| 9 | Overwatered (`> 80%` for `>= 48 h`) | `27 °C`, `70 %`, `85 %` | Overwatered week (`60 h`) | — | **`4` (Purple)** | `false, false, true` |
+| 9 | Overwatered (`> 80%`; 48 h rule off, `OVERWATERED_HOURS = 0`) | `27 °C`, `70 %`, `85 %` | Overwatered week (`60 h`) | — | **`4` (Purple)** | `false, false, true` |
 | 10 | Shade hysteresis (hold / exit) | `32 °C` / `31 °C`, `60 %`, `55 %` | Normal week | `2` (or `3`) | **`2` / `0`** | `shade: true` at `32 °C`, `false` at `31 °C` |
 | 11 | Soil dry hysteresis (hold / exit) | `28 °C`, `60 %`, `36 %` / `38 %` | Normal week | `1` (or `3`) | **`1` / `0`** | `water: true` at `36 %`, `false` at `38 %` |
 | 12 | Fast-dry hysteresis (hold / exit) | `29 °C`, `60 %`, `43 %` / `45 %` | Fast-drying week | `1` (or `3`) | **`1` / `0`** | `water: true` at `43 %`, `false` at `45 %` |

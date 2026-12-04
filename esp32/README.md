@@ -134,14 +134,15 @@ g++ -std=c++17 -Wall -Iesp32/esp32_bridge esp32/test/host_tests.cpp esp32/esp32_
 | B1 | P1 | รับได้ทั้ง `\n` และ `\r\n` | ส่ง `\n` ตามมาตรฐาน |
 | B2 | P1 | 115200 baud | ตั้ง UART ฝั่ง STM32 เป็น 115200 |
 | B3 | P3 | log **ชั่วโมงละ 1** (ค่าเฉลี่ยของชั่วโมง) | ยืนยันว่า heat-stress = จำนวน log > 33 °C |
-| C1 | P1 | ส่ง `C<n>` ตอนสถานะเปลี่ยน + ซ้ำทุก 5 นาที | STM32 ใช้ค่า `C` ถ้าได้รับภายใน 10 นาที ไม่อย่างนั้นใช้ `L` ของตัวเอง |
-| D-1 | P1 | — | ใช้ **USART1 (PA9 TX / PA10 RX)** ต่อกับ ESP32 เพราะ USART2 ต่อกับ ST-LINK USB อยู่ (ตอนนี้ `main.c` ยังส่งข้อความ debug ทาง USART2) |
+| C1 | P1 | ส่ง `C<n>` ตอนสถานะเปลี่ยน + ซ้ำทุก 5 นาที (`COMMAND_RESEND_MS` ต้องน้อยกว่า 10 นาที) | 🟢 P1 ทำแล้ว: `REMOTE_TIMEOUT_MS` 10 นาที แล้วกลับไปใช้ `L` ของตัวเอง |
+| D-1 | P1 | — | 🟢 P1 ใช้ **USART1 (PA9 TX / PA10 RX)** ต่อกับ ESP32 และใช้ USART2 (ST-LINK USB) สำหรับ debug |
+| DHT | P1 | ถ้า packet มี `T0` และ `H0` (STM32 อ่าน DHT11 ไม่ได้) จะใช้ T/H ที่ดีค่าล่าสุดแทน ค่าดินยังใช้ตามจริง | — |
 | D-2 | — | ESP32 ใช้ `Serial1` บน GPIO17 (TX) / GPIO18 (RX) | — |
-| E3 | P3, P4 | `DELETE_OLD_LOGS = false` (dry run) | ตกลงวันที่เปิดการลบ เพราะจะลบ mock data ที่ P4 อาจยังใช้อยู่ |
+| E3 | P3, P4 | `DELETE_OLD_LOGS = true`: ลบ log ที่เก่ากว่า 7 วันทุกครั้งที่โหลด history (rolling 7-day window) | ลบ mock `history_logs` ใน Firebase console ในวัน integration เพื่อไม่ให้ปนกับข้อมูลจริง |
 | — | P4 | เขียน `current_status` ทุก 10 วิ | รู้ไว้ว่าเมื่อ ESP32 เปิดที่ `FB_ROOT=""` ค่า mock ใน `current_status` จะถูกทับ |
 
 ## 🔌 Integration Day checklist
-- [ ] ตั้ง `FB_ROOT` กลับเป็น `""` และเปิด `DELETE_OLD_LOGS = true` (หลังตกลงกับ P3)
+- [ ] ตั้ง `FB_ROOT` กลับเป็น `""` (`DELETE_OLD_LOGS = true` เปิดไว้แล้ว) และลบ mock `/history_logs` ใน Firebase console
 - [ ] ต่อสาย: **ESP GPIO17 (TX) → STM32 RX**, **ESP GPIO18 (RX) ← STM32 TX**, **GND ↔ GND** (TX ต้องไขว้ไป RX เสมอ ทั้งสองบอร์ดใช้ไฟ 3.3 V จึงต่อตรงได้)
 - [ ] เห็น `[stm32] T=.. H=.. S=..` ใน Serial Monitor (ถ้าเห็น `ignored bad line` ให้เช็ก baud และรูปแบบ packet)
 - [ ] สีไฟ LED บน STM32 เปลี่ยนตาม `C<n>` ที่ ESP32 ส่ง

@@ -88,10 +88,16 @@ test("soil > 80 % for 48 h -> purple (4)", () => {
   assert.equal(r.led_status, LED.OVERWATERED);
 });
 
-test("soil > 80 % for only 20 h -> green (0)", () => {
+// OVERWATERED_HOURS = 0: the 48 h rule is off, so the current value alone decides.
+test("soil > 80 % for only 20 h -> purple (4) while the 48 h rule is off", () => {
   const logs = makeLogs(168, (h) => ({ temp: 27, hum: 70, soil: h < 20 ? 85 : 60 }));
   const r = analyzePlant(cur(27, 70, 85), logs, NOW);
-  assert.equal(r.led_status, LED.NORMAL);
+  assert.equal(r.led_status, LED.OVERWATERED);
+});
+
+test("soil > 80 % now with no history -> purple (4) while the 48 h rule is off", () => {
+  const r = analyzePlant(cur(31, 63, 100), [], NOW);
+  assert.equal(r.led_status, LED.OVERWATERED);
 });
 
 test("hysteresis keeps yellow at 32 C and exits at 31 C", () => {

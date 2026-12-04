@@ -39,6 +39,14 @@ static void testParser() {
   CHECK(parseSensorPacket("T35H40S25L3E\n", p));    // \n from README 8
   CHECK(parseSensorPacket("T-5H40S0L1E", p));       // negative temperature
   CHECK(p.temperature == -5 && p.soil_moisture == 0);
+
+  // P1's STM32 sends T0H0 when the DHT11 read fails (soil is still valid)
+  CHECK(parseSensorPacket("T0H0S62L0E\r\n", p));
+  CHECK(isDhtError(p) && p.soil_moisture == 62);
+  CHECK(parseSensorPacket("T25H66S65L0E\r\n", p));
+  CHECK(!isDhtError(p));
+  CHECK(parseSensorPacket("T0H45S50L0E", p));       // 0 C with real humidity is not an error
+  CHECK(!isDhtError(p));
   CHECK(parseSensorPacket("T0H100S100L4E", p));     // limits
 
   SensorPacket keep{1, 2, 3, 4};

@@ -47,6 +47,8 @@ bool parseSensorPacket(const char* line, SensorPacket& out) {
   return true;
 }
 
+bool isDhtError(const SensorPacket& p) { return p.temperature == 0 && p.humidity == 0; }
+
 size_t buildCommand(int status, char* buf, size_t bufSize) {
   if (status < 0 || status > 4 || buf == nullptr || bufSize < 4) return 0;
   int n = snprintf(buf, bufSize, "C%d\n", status);

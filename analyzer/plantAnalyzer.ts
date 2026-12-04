@@ -21,7 +21,7 @@ export const THRESHOLDS = {
   FAST_DRY_FACTOR: 1.5,         // recent rate > 1.5 x 7-day rate
   RECENT_WINDOW_HOURS: 48,      // "recent" = last 48 h
   SOIL_OVERWATERED: 80,         // soil > 80 %
-  OVERWATERED_HOURS: 48,        // ... continuously for >= 48 h
+  OVERWATERED_HOURS: 0,         // 0 = purple as soon as soil > 80 % (48 h rule turned off for now; was 48)
   WATERING_JUMP: 10,            // rise > 10 points between two logs = watering (E1)
   MAX_GAP_HOURS: 3,             // gap > 3 h between logs = device offline, skip pair
   TEMP_HOT: 34,                 // temp > 34 C                 -> move to shade

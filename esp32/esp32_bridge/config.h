@@ -15,7 +15,9 @@
 // ---- Timing ----------------------------------------------------------------
 // Upload /current_status at most this often (STM32 sends every 5 s).
 #define CURRENT_UPLOAD_INTERVAL_MS 10000UL
-// Resend "C<n>\n" even if nothing changed (gap C1 proposal: every 5 min).
+// Resend "C<n>\n" every 5 min even if nothing changed (gap C1). The STM32 (P1)
+// falls back to its own L after REMOTE_TIMEOUT_MS = 10 min without a C, so this
+// must stay below 10 min to keep the LED on the ESP32's 7-day decision.
 #define COMMAND_RESEND_MS (5UL * 60UL * 1000UL)
 // One history log per hour (gap B3). Set to 60 only for a quick test,
 // then delete the extra logs from Firebase — heat-stress hours assume 1 log = 1 h.
@@ -29,10 +31,10 @@
 // Prefix for every path. "" = the real paths (/current_status, /history_logs, ...).
 // Use e.g. "dev_p2/" while testing so you don't overwrite the team's data.
 #define FB_ROOT ""
-// Delete /history_logs entries older than 7 days. false = only print what
-// WOULD be deleted (dry run). Keep false until the team agrees, because it
-// also deletes P3's mock data that P4 may still be using (gap E3).
-#define DELETE_OLD_LOGS false
+// Rolling 7-day window (README 4.4): delete /history_logs entries older than
+// 7 days each time the history is downloaded (max 200 per run; if more are
+// left, it runs again 15 s later). false = dry run, only print what WOULD go.
+#define DELETE_OLD_LOGS true
 
 // ---- Time (decision D4: timestamps are UNIX seconds, keys in Bangkok time) --
 #define TZ_BANGKOK "ICT-7"   // POSIX TZ string for UTC+7
