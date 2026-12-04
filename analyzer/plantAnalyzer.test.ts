@@ -147,3 +147,18 @@ test("mock_data.json -> blue (fast drying), heat stress > 12 h", () => {
   assert.ok(r.heat_stress_hours_7d > 12);
   assert.equal(r.led_status, LED.WATER);
 });
+
+test("demo_heat_stress.json -> yellow (2) purely from 7-day heat stress", () => {
+  const data = JSON.parse(readFileSync(new URL("../firebase/mock/demo_heat_stress.json", import.meta.url), "utf8"));
+  const r = analyzePlant(data.current_status, data.history_logs, data.current_status.updated_at);
+  assert.equal(r.logCount, 168);
+  assert.ok(r.heat_stress_hours_7d > 12);
+  assert.equal(r.recommend_water, false);
+  assert.equal(r.recommend_shade, true);
+  assert.equal(r.overwatered, false);
+  assert.equal(r.led_status, LED.SHADE);
+  assert.equal(r.soil_drying_rate_per_day, data.weekly_summary.soil_drying_rate_per_day);
+  assert.equal(r.heat_stress_hours_7d, data.weekly_summary.heat_stress_hours_7d);
+  // Same current values with a mild week must be Green (0)
+  assert.equal(analyzePlant(data.current_status, normalWeek, NOW).led_status, LED.NORMAL);
+});
