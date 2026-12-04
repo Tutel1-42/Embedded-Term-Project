@@ -17,3 +17,9 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# ESP32 bridge (P2): secrets + host-test outputs
+esp32/esp32_bridge/secrets.h
+esp32/test/host_tests
+esp32/test/host_tests.exe
+esp32/test/parity_cases.txt
