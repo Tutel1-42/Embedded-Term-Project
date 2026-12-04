@@ -46,13 +46,15 @@ uint32_t SECOND = 5U;
 uint32_t MILLISECOND = 0U;
 
 /* Calibrate these two ADC values using your own soil sensor. */
-#define SOIL_DRY_ADC              3000U  /* ADC reading in dry soil */
-#define SOIL_WET_ADC              1200U  /* ADC reading in wet soil */
+#define SOIL_DRY_ADC              1800U  /* ADC reading in dry soil */
+#define SOIL_WET_ADC              800U  /* ADC reading in wet soil */
 
 /* Local status thresholds (adjust for your plant). */
-#define SOIL_DRY_PERCENT          30U
-#define SOIL_OVERWATERED_PERCENT  85U
-#define TEMP_HOT_C                30U
+#define SOIL_DRY_PERCENT          35U
+#define SOIL_OVERWATERED_PERCENT  80U
+#define TEMP_HOT_C                34U
+
+#define REMOTE_TIMEOUT_MS  (10UL * 60UL * 1000UL)  // 10 minutes
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -72,6 +74,8 @@ static uint8_t uart1_rx_byte;
 static volatile uint8_t received_status_code = 0U;
 static volatile uint8_t received_status_valid = 0U;
 static volatile uint8_t received_status_pending = 0U;
+
+static volatile uint32_t last_remote_status_tick = 0U;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -266,6 +270,8 @@ int main(void)
 
   DWT_Delay_Init();
   HAL_GPIO_WritePin(DHT_DATA_PORT, DHT_DATA_PIN, GPIO_PIN_SET);
+
+  last_remote_status_tick = HAL_GetTick();
   /* Keep the RGB LED OFF at startup. It changes only after a valid
      status code is received from USART1. */
   RGB_SetStatus(0xFFU);
@@ -332,6 +338,14 @@ int main(void)
       }
 
       local_status = DetermineLocalStatus(temperature, soil_percent);
+
+      /* Switch to local LED control if no external status
+         has been received for 10 minutes. */
+      if ((uint32_t)(HAL_GetTick() - last_remote_status_tick)
+          >= REMOTE_TIMEOUT_MS)
+      {
+          RGB_SetStatus(local_status);
+      }
       /* Machine-readable packet for the ESP32 over USART1. */
       packet_length = snprintf(uart1_packet, sizeof(uart1_packet),
                                "T%uH%uS%uL%uE\r\n",
@@ -583,21 +597,27 @@ static void MX_GPIO_Init(void)
    at any time; only ASCII digits '0' through '4' are accepted. */
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
-  if (huart->Instance == USART1)
-  {
-    if (uart1_rx_byte >= (uint8_t)'0' && uart1_rx_byte <= (uint8_t)'4')
+    if (huart->Instance == USART1)
     {
-      received_status_code = (uint8_t)(uart1_rx_byte - (uint8_t)'0');
-      /* Update the RGB LED only when USART1 delivers a valid status. */
-      RGB_SetStatus(received_status_code);
-      received_status_valid = 1U;
-      received_status_pending = 1U;
+        if (uart1_rx_byte >= (uint8_t)'0' &&
+            uart1_rx_byte <= (uint8_t)'4')
+        {
+            received_status_code =
+                (uint8_t)(uart1_rx_byte - (uint8_t)'0');
+
+            /* Reset the 10-minute timeout. */
+            last_remote_status_tick = HAL_GetTick();
+
+            /* External input takes control immediately. */
+            RGB_SetStatus(received_status_code);
+
+            received_status_valid = 1U;
+            received_status_pending = 1U;
+        }
+
+        HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1U);
     }
-
-    HAL_UART_Receive_IT(&huart1, &uart1_rx_byte, 1U);
-  }
 }
-
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
   if (huart->Instance == USART1)
