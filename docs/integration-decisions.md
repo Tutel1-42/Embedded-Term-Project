@@ -46,13 +46,13 @@ When several rules are true at once, use this priority:
 |:---|:---|
 | SOIL_DRY | < 35 % |
 | SOIL_FAST_DRY_RANGE | 35–42 % and recent drying rate > 1.5 × the 7-day average rate |
-| SOIL_OVERWATERED | > 80 % for more than 48 h within 7 days |
+| SOIL_OVERWATERED | > 80 % now (`OVERWATERED_HOURS = 0`). The "for more than 48 h" rule is turned off for now (4 Dec 2026) so the demo can show purple; set `OVERWATERED_HOURS` back to 48 in both analyzers to restore it. |
 | TEMP_HOT | > 34 °C, or > 32 °C with RH < 40 % |
 | TEMP_WARM_RANGE | 32–34 °C and `heat_stress_hours_7d` > 12 |
 | HEAT_STRESS_TEMP | > 33 °C |
 | HYSTERESIS_EXIT_TEMP | < 32 °C (stay shading while ≥ 32 °C; exits at ≤ 31 °C on DHT11) |
 | HYSTERESIS_SOIL_WATER_EXIT | ≥ 38 % (stay watering while < 38 % if previously WATER/CRITICAL) |
 | HYSTERESIS_SOIL_FAST_DRY_EXIT | ≥ 45 % (stay watering while fast-drying and < 45 % if previously WATER/CRITICAL) |
-| HYSTERESIS_SOIL_OVERWATERED_EXIT | ≤ 77 % (stay overwatered while > 77 % and streak ≥ 48 h if previously OVERWATERED) |
+| HYSTERESIS_SOIL_OVERWATERED_EXIT | ≤ 77 % (stay overwatered while > 77 % if previously OVERWATERED; streak ≥ `OVERWATERED_HOURS`) |
 
 If a threshold changes, update this table first. Then update `plantAnalyzer.ts` and the ESP32 code together.

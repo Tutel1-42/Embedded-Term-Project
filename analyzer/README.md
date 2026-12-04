@@ -35,7 +35,7 @@ which mirrors table **D5** in `docs/integration-decisions.md`. Change both toget
 |---|---|
 | Needs water | soil < 35 %, **or** soil 35–42 % and the last-48 h drying rate > 1.5 × the 7-day rate |
 | Move to shade | temp > 34 °C, **or** > 32 °C with RH < 40 %, **or** > 32 °C with > 12 heat-stress hours (> 33 °C) in 7 days |
-| Overwatered | soil > 80 % for ≥ 48 h in a row, still ongoing |
+| Overwatered | soil > 80 % now (`OVERWATERED_HOURS = 0`; the "≥ 48 h in a row" rule is off for now) |
 | LED priority | water + shade → 3, water → 1, shade → 2, overwatered → 4, else 0 |
 
 Notes on how the trend is calculated:

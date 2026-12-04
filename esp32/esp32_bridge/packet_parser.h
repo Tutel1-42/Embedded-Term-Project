@@ -25,6 +25,11 @@ struct SensorPacket {
 // On failure `out` is left untouched.
 bool parseSensorPacket(const char* line, SensorPacket& out);
 
+// The STM32 (P1) sends T0 and H0 when its DHT11 read fails (checksum or
+// timeout). A real DHT11 never reports 0 % RH (its range is 20-90 %), so
+// T == 0 && H == 0 means "no temperature/humidity this time". Soil is still valid.
+bool isDhtError(const SensorPacket& p);
+
 // Builds "C<status>\n" into buf. Returns the number of chars written (0 on error).
 size_t buildCommand(int status, char* buf, size_t bufSize);
 

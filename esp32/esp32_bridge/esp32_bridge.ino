@@ -120,7 +120,29 @@ void runAnalysis() {
 // ---------------------------------------------------------------------------
 // 1. UART input (from the STM32 or typed in the Serial Monitor)
 // ---------------------------------------------------------------------------
-void onPacket(const SensorPacket& p, const char* source) {
+// Last good temperature/humidity, used when the STM32's DHT11 read fails.
+bool haveGoodTH = false;
+int lastGoodTemp = 0, lastGoodHum = 0;
+
+void onPacket(const SensorPacket& raw, const char* source) {
+  SensorPacket p = raw;
+  if (isDhtError(raw)) {
+    // P1's STM32 sends T0H0 on a DHT11 error. Don't treat it as 0 C / 0 %RH:
+    // that would pull the hourly average down and show 0 C on the website.
+    if (!haveGoodTH) {
+      Serial.printf("[%s] DHT11 read error (T0 H0) and no earlier reading: packet skipped\n", source);
+      return;
+    }
+    p.temperature = lastGoodTemp;
+    p.humidity = lastGoodHum;
+    Serial.printf("[%s] DHT11 read error (T0 H0): using last good T=%d H=%d\n", source,
+                  lastGoodTemp, lastGoodHum);
+  } else {
+    haveGoodTH = true;
+    lastGoodTemp = p.temperature;
+    lastGoodHum = p.humidity;
+  }
+
   latest = p;
   haveReading = true;
   latestSource = source;
@@ -256,7 +278,7 @@ bool fetchHistory() {
     }
   }
   historyLoaded = true;
-  historyNeedsFetch = false;
+  historyNeedsFetch = false;  // may be set again below if old logs remain
   Serial.printf("[fb] history: %u logs in the last 7 days, %d older\n",
                 (unsigned)history.size(), staleCount);
 
@@ -264,8 +286,10 @@ bool fetchHistory() {
     if (DELETE_OLD_LOGS) {
       String json;
       serializeJson(stale, json);
-      if (fb.patch(fbPath("history_logs"), json))
+      if (fb.patch(fbPath("history_logs"), json)) {
         Serial.printf("[fb] deleted %d logs older than 7 days\n", staleCount > 200 ? 200 : staleCount);
+        if (staleCount > 200) historyNeedsFetch = true;  // more left: run again (15 s later)
+      }
     } else {
       Serial.println(F("[fb] (dry run) DELETE_OLD_LOGS=false, old logs kept"));
     }
